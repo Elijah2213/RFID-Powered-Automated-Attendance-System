@@ -1,14 +1,14 @@
 /*
  * RFID Manager - Read, Write, Add, Deduct Values
  * Hardware: NodeMCU ESP32 (38-pin), RC522 RFID
- * 
+ *
  * Pinout (VSPI):
  * SDA (SS): GPIO 5
  * SCK:      GPIO 18
  * MOSI:     GPIO 23
  * MISO:     GPIO 19
  * RST:      GPIO 27
- * 
+ *
  * Usage:
  * Open Serial Monitor at 115200 baud.
  * Commands:
@@ -16,14 +16,15 @@
  *  'w' -> Write New Balance (followed by number)
  *  '+' -> Add to Balance (followed by number)
  *  '-' -> Deduct from Balance (followed by number)
- *  
+ *
  * Example Type sequence: "w 100" (Write 100), "+ 50" (Add 50)
- */
 
-#include <SPI.h>
+*/
+
 #include <MFRC522.h>
+#include <SPI.h>
 
-#define SS_PIN  5
+#define SS_PIN 5
 #define RST_PIN 27
 
 MFRC522 mfrc522(SS_PIN, RST_PIN);
@@ -36,11 +37,12 @@ const int TRAILER_BLOCK = 7;
 
 void setup() {
   Serial.begin(115200);
-  while (!Serial); // Wait for serial
-  
+  while (!Serial)
+    ; // Wait for serial
+
   SPI.begin();
   mfrc522.PCD_Init();
-  
+
   // Prepare key (default FFFFFFFFFFFF)
   for (byte i = 0; i < 6; i++) {
     key.keyByte[i] = 0xFF;
@@ -63,16 +65,18 @@ void loop() {
   if (Serial.available() > 0) {
     char cmd = Serial.read();
     // Skip newlines/spaces
-    if (cmd == '\n' || cmd == '\r' || cmd == ' ') return;
-    
+    if (cmd == '\n' || cmd == '\r' || cmd == ' ')
+      return;
+
     int val = 0;
     // For commands requiring a number, parse it
     if (cmd == 'w' || cmd == '+' || cmd == '-') {
       val = Serial.parseInt();
     }
-    
+
     // Cleanup remaining input buffer
-    while(Serial.available()) Serial.read();
+    while (Serial.available())
+      Serial.read();
 
     Serial.print(F("Command received: "));
     Serial.print(cmd);
@@ -85,7 +89,7 @@ void loop() {
     // Wait loop for card
     long timeout = millis() + 10000; // 10s timeout
     bool cardFound = false;
-    
+
     while (millis() < timeout) {
       if (mfrc522.PICC_IsNewCardPresent() && mfrc522.PICC_ReadCardSerial()) {
         cardFound = true;
@@ -96,12 +100,12 @@ void loop() {
 
     if (cardFound) {
       handleCard(cmd, val);
-      
+
       // Halt PICC
       mfrc522.PICC_HaltA();
       // Stop encryption on PCD
       mfrc522.PCD_StopCrypto1();
-      
+
       Serial.println(F("\nDone. Enter next command."));
     } else {
       Serial.println(F("Timeout: No card detected."));
@@ -115,7 +119,8 @@ void handleCard(char cmd, int param) {
   byte size = sizeof(buffer);
 
   // Authenticate using Key A
-  status = mfrc522.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, BLOCK_ADDR, &key, &(mfrc522.uid));
+  status = mfrc522.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, BLOCK_ADDR,
+                                    &key, &(mfrc522.uid));
   if (status != MFRC522::STATUS_OK) {
     Serial.print(F("Auth failed: "));
     Serial.println(mfrc522.GetStatusCodeName(status));
@@ -124,7 +129,7 @@ void handleCard(char cmd, int param) {
 
   // Current Logic involves Reading first, then Modifying if needed
   int32_t currentVal = 0;
-  
+
   // READ
   status = mfrc522.MIFARE_Read(BLOCK_ADDR, buffer, &size);
   if (status != MFRC522::STATUS_OK) {
@@ -134,7 +139,7 @@ void handleCard(char cmd, int param) {
   }
 
   // Convert first 4 bytes to int32 (Little Endian)
-  // Assuming data is stored as raw bytes. 
+  // Assuming data is stored as raw bytes.
   // If block is empty/factory, might be all 00s or FFs.
   memcpy(&currentVal, buffer, 4);
 
@@ -143,7 +148,7 @@ void handleCard(char cmd, int param) {
 
   if (cmd == 'r') {
     // Only reading
-    return; 
+    return;
   }
 
   // CALCULATE NEW

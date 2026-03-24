@@ -1,0 +1,23 @@
+flowchart TD
+    subgraph Setup["Manual Functions (run once from editor)"]
+        direction LR
+        S1["setupSheets\nCreate AttendanceLog + StudentRegistry\nwith frozen bold headers"]
+        S2["setupDashboard\nBuild Dashboard sheet\n5 data tables + 5 inline charts"]
+        S3["generateMockData\n100 students · ~3000 records\n30 simulated weekdays"]
+    end
+
+    A(["HTTPS GET/POST received\ndoGet / doPost → handleRequest"])
+
+    B["Lock & Open Sheet\nLockService.getScriptLock 10 s\nSpreadsheetApp.openByUrl SHEET_URL\nfrom ScriptProperties"]
+
+    C["Parse & Validate\nExtract: uid · rssi · uptime\nscanCount · freeHeap\nAbort with JSON error if uid missing"]
+
+    D["Timestamp\nnow = new Date\ndate = yyyy-MM-dd\ntime = HH:mm:ss (script timezone)"]
+
+    E["Lookup Student\nlookupName: scan StudentRegistry col A\nReturn matched Name or 'Unknown'"]
+
+    F["Append Row to AttendanceLog\nTimestamp · Date · Time · UID · Name\nRSSI · Uptime · Scan# · FreeHeap"]
+
+    G(["Return JSON to ESP32\n{ result:'success', name, time }\nRelease script lock"])
+
+    A --> B --> C --> D --> E --> F --> G

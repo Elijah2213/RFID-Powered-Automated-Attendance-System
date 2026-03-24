@@ -1,0 +1,22 @@
+flowchart TD
+    A(["BOOT\nInit OLED I2C · SPI · RC522\nBuzzer LOW"])
+
+    B["Connect WiFi\nWiFi.begin ssid/password\nDisplay dots until WL_CONNECTED\nDouble-beep on success"]
+
+    C(["IDLE LOOP\ndrawIdle: RSSI · Scan# · FreeHeap\nWait for card..."])
+
+    D["Card Detected\nRead UID bytes → uppercase HEX string\nbeep 100 ms · scanCount++\ndrawProcessing uid"]
+
+    E["Build & Send HTTPS GET\nWiFiClientSecure.setInsecure\nURL params: uid · rssi · uptime\nscanCount · freeHeap\nFollow redirects → Google Script"]
+
+    F{{"HTTP 200\n+ result: success?"}}
+
+    G["Success\nParse JSON: name · time\ndrawResult name 'Checked In' time\nbeep 200 ms"]
+
+    H["Error\ndrawResult error message\nerrorBeep (3 tones)\nIf no WiFi → reconnect"]
+
+    I["Cleanup\nPICC_HaltA · PCD_StopCrypto1\ndelay 3000 ms"]
+
+    A --> B --> C --> D --> E --> F
+    F -- Yes --> G --> I --> C
+    F -- No --> H --> I --> C

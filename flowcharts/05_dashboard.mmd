@@ -1,0 +1,27 @@
+flowchart TD
+    A(["START\nstreamlit run dashboard.py\nload_dotenv → REGISTRY_URL · LOG_URL"])
+
+    B["Load Data · @cache ttl=60 s\npd.read_csv REGISTRY_URL → reg_df\npd.read_csv LOG_URL → logs_df\nParse Timestamp · Date · Time\nCoerce RSSI + FreeHeap to numeric"]
+
+    MOCK["Mock Fallback\n5 demo students · 100 log rows\nShown if URLs missing or load fails\nWarning banner displayed"]
+
+    C["Merge & Enrich\nlogs_df join reg_df on UID (left join)\nfill Name = 'Unknown'\nfill Class/Section = 'Unregistered'"]
+
+    D["Sidebar Filters\nDate range picker → mask by Date\nClass/Section multiselect\n→ filtered_df"]
+
+    E["KPI Row (4 metric cards)\nTotal Check-ins · Unique Students (by UID)\nLate Arrivals (Time > 08:30) · Avg RSSI dBm"]
+
+    F["Charts — Row 1\nDaily line chart: Date vs Check-in count\nHourly bar chart: Hour 0-23 vs Count"]
+
+    G["Charts — Row 2\nTop 10 Attendees: horizontal bar\nClass Distribution: donut pie"]
+
+    H["Late Arrivals Table\nFiltered rows where Time > 08:30\nColumns: Date · Time · Name · Class · UID"]
+
+    I["Device Health Expander\nRSSI trend line + Free Heap trend line\nResampled to 1H mean if > 200 rows\nconnectgaps=True on both traces"]
+
+    J(["Dashboard Rendered\nAuto-refreshes after 60 s cache TTL"])
+
+    A --> B
+    B -- "URL missing / error" --> MOCK --> C
+    B -- "Load OK" --> C
+    C --> D --> E --> F --> G --> H --> I --> J

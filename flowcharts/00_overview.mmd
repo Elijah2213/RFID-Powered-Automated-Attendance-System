@@ -1,0 +1,12 @@
+flowchart LR
+    RM["🛠️ Page 1\nRFID_Manager.ino\n─────────────\nOne-time card provisioning\nvia USB Serial"]
+    ESP["⚙️ Page 2\nRFID_Cloud_Logger.ino\n─────────────\nESP32 live scan loop\n+ OLED feedback"]
+    GAS["☁️ Page 3\nCode.gs — Apps Script\n─────────────\nHTTPS Web App endpoint\nSheets read/write"]
+    GSH["📊 Page 4\nGoogle Sheets\n─────────────\nStudentRegistry\nAttendanceLog"]
+    PY["🖥️ Page 5\ndashboard.py\n─────────────\nStreamlit analytics\nCSV → charts"]
+
+    RM -."Pre-written UID value\non RFID card".-> ESP
+    ESP -- "HTTPS GET\nuid · rssi · uptime\nscanCount · freeHeap" --> GAS
+    GAS -- "JSON {name, time}" --> ESP
+    GAS -- "appendRow / lookupName" --> GSH
+    GSH -- "Published CSV URLs\nLOG_URL · REGISTRY_URL" --> PY

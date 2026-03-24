@@ -1,0 +1,21 @@
+flowchart TD
+    A(["START\nPower ESP32 via USB\nOpen Serial Monitor @ 115200"])
+
+    B["Initialise\nSPI.begin · MFRC522.PCD_Init\nKey A = 0xFFFFFFFFFFFF\nTarget: Sector 1, Block 4"]
+
+    C["Receive Serial Command\nr → read\nw n → set to n\n+ n → add n\n- n → subtract n"]
+
+    D["Wait for Card Tap\nPoll PICC_IsNewCardPresent\n10 s timeout — abort if none"]
+
+    E["Authenticate & Read Block\nPCD_Authenticate Key A · Block 4\nMIFARE_Read → 4-byte int32 = currentVal"]
+
+    F{{"r only?"}}
+
+    G["Modify & Write\nnewVal = currentVal +/- param\nWrite 16-byte block\n4 bytes int32 + 12 bytes zero"]
+
+    H(["DONE\nSerial: current / new value\nReady for next command"])
+
+    A --> B --> C --> D --> E --> F
+    F -- Yes --> H
+    F -- No --> G --> H
+    H --> C

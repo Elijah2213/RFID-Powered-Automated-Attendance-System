@@ -1,0 +1,27 @@
+flowchart TD
+    subgraph Registry["StudentRegistry (manual entry)"]
+        R["Columns: UID · Name · Student ID · Class/Section\nOne row per enrolled student\nUID must match RFID card hex value"]
+    end
+
+    subgraph Log["AttendanceLog (auto-appended)"]
+        L["Columns: Timestamp · Date · Time · UID · Name\nWiFi RSSI · Uptime s · Scan# · Free Heap\nOne row appended per successful scan"]
+    end
+
+    subgraph Dash["Dashboard Sheet (built by setupDashboard)"]
+        D["Scorecards: Total Scans · Unique Students\nToday's Check-ins · Last Scan · Avg RSSI\n─────────────────\nChart 1: Daily Attendance Trend — LINE\nChart 2: Scans per Student — BAR\nChart 3: Check-ins by Hour — COLUMN\nChart 4: Scans by Class — PIE donut\nChart 5: RSSI over Time — LINE"]
+    end
+
+    subgraph Export["Publish to Web — CSV Export"]
+        E1[/"AttendanceLog → LOG_URL"/]
+        E2[/"StudentRegistry → REGISTRY_URL"/]
+    end
+
+    GAS_IN(["Apps Script writes\nappendRow · lookupName"])
+    GAS_DASH(["setupDashboard reads\nboth sheets to build charts"])
+
+    GAS_IN --> Log
+    GAS_IN --> Registry
+    GAS_DASH --> Dash
+
+    Log --> E1
+    Registry --> E2

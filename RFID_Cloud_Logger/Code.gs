@@ -64,13 +64,15 @@ function handleRequest(e) {
     var now  = new Date();
     var date = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd");
     var time = Utilities.formatDate(now, Session.getScriptTimeZone(), "HH:mm:ss");
+    // ISO string so pandas can parse with format='%Y-%m-%d %H:%M:%S' reliably
+    var timestamp = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
     // --- Lookup Student Name ---
     var name = lookupName(regSheet, uid);
 
     // --- Append to AttendanceLog ---
     logSheet.appendRow([
-      now,          // A: Timestamp
+      timestamp,    // A: Timestamp (ISO: yyyy-MM-dd HH:mm:ss)
       date,         // B: Date
       time,         // C: Time
       uid,          // D: UID
@@ -298,8 +300,8 @@ function setupDashboard() {
   var hourCounts = {};
   for (var h = 0; h < 24; h++) hourCounts[h] = 0;
   for (var i = 0; i < allData.length; i++) {
-    var ts = allData[i][0];
-    if (ts instanceof Date) {
+    var ts = new Date(allData[i][0]); // parse ISO string
+    if (!isNaN(ts.getTime())) {
       hourCounts[ts.getHours()] = (hourCounts[ts.getHours()] || 0) + 1;
     }
   }
@@ -383,9 +385,9 @@ function setupDashboard() {
   var sampleInterval = Math.max(1, Math.floor(allData.length / 100));
   var rssiTableData = [["Timestamp", "RSSI (dBm)"]];
   for (var i = 0; i < allData.length; i += sampleInterval) {
-    var ts = allData[i][0];
+    var ts = new Date(allData[i][0]); // parse ISO string
     var rssiVal = Number(allData[i][5]);
-    if (ts instanceof Date && !isNaN(rssiVal)) {
+    if (!isNaN(ts.getTime()) && !isNaN(rssiVal)) {
       rssiTableData.push([Utilities.formatDate(ts, Session.getScriptTimeZone(), "MM/dd HH:mm"), rssiVal]);
     }
   }
@@ -501,6 +503,8 @@ function generateMockData() {
       timestamp.setHours(h, m, Math.floor(Math.random() * 60));
 
       var timeStr = Utilities.formatDate(timestamp, Session.getScriptTimeZone(), "HH:mm:ss");
+      // ISO string for consistent pandas parsing
+      var tsStr = Utilities.formatDate(timestamp, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
       // Metrics
       var rssi = baseRSSI + Math.floor(Math.random() * 30 - 15);    // -70 to -40
@@ -508,7 +512,7 @@ function generateMockData() {
       var freeHeap = baseHeap - Math.floor(Math.random() * 40000);
 
       rows.push([
-        timestamp,
+        tsStr,           // ISO timestamp string
         dateStr,
         timeStr,
         students[s][0],  // UID

@@ -33,6 +33,7 @@ const char *scriptURL = WEB_APP_URL;
 #define BUZZER_PIN 4
 #define SS_PIN 5
 #define RST_PIN 27
+#define POWER_BTN_PIN 32  // GPIO 32 supports INPUT_PULLUP; hold 2s to sleep, press to wake
 
 // --- Objects ---
 MFRC522 mfrc522(SS_PIN, RST_PIN);
@@ -44,12 +45,32 @@ unsigned long scanCount = 0;
 void setup() {
   Serial.begin(115200);
 
+  // Power Button
+  pinMode(POWER_BTN_PIN, INPUT_PULLUP);
+  esp_sleep_enable_ext0_wakeup((gpio_num_t)POWER_BTN_PIN, LOW);
+
+  // If we woke from the power button, wait for it to be released
+  // before arming the sleep timer (prevents instant re-sleep)
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
+    Serial.println("Woke from button. Waiting for release...");
+    while (digitalRead(POWER_BTN_PIN) == LOW) delay(10); // wait for release
+    delay(200); // debounce
+  }
+
   // Buzzer
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
 
   // OLED
-  display.begin(0x3C, true);
+  if (!display.begin(0x3C, true)) {
+    Serial.println("ERROR: SH1106 OLED not found! Check wiring & I2C address.");
+    // Try alternate address 0x3D
+    if (!display.begin(0x3D, true)) {
+      Serial.println("ERROR: Also failed at 0x3D. Check SDA=21, SCL=22.");
+    } else {
+      Serial.println("OLED found at 0x3D instead.");
+    }
+  }
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SH110X_WHITE);
@@ -60,6 +81,19 @@ void setup() {
   // SPI & RFID
   SPI.begin();
   mfrc522.PCD_Init();
+  mfrc522.PCD_SetAntennaGain(mfrc522.RxGain_max); // boost range
+  delay(50); // let RC522 settle
+
+  // --- SPI Diagnostic ---
+  byte ver = mfrc522.PCD_ReadRegister(MFRC522::VersionReg);
+  Serial.print("RC522 Firmware Version: 0x");
+  Serial.println(ver, HEX);
+  if (ver == 0x00 || ver == 0xFF) {
+    Serial.println("ERROR: RC522 not responding! Check SPI wiring:");
+    Serial.println("  SS(SDA)=5  SCK=18  MOSI=23  MISO=19  RST=27");
+  } else {
+    Serial.println("RC522 OK.");
+  }
 
   // WiFi
   connectWiFi();
@@ -69,8 +103,55 @@ void setup() {
 }
 
 void loop() {
+  // --- Power Button: hold 2s to sleep (non-blocking) ---
+  static unsigned long btnPressStart = 0;
+  static unsigned long lastBtnDebug = 0;
+  bool btnState = digitalRead(POWER_BTN_PIN);
+
+  // Debug: print pin state every second
+  if (millis() - lastBtnDebug > 1000) {
+    Serial.print("GPIO32 (btn): ");
+    Serial.println(btnState == LOW ? "LOW (triggered!)" : "HIGH (idle)");
+    lastBtnDebug = millis();
+  }
+
+  if (btnState == LOW) {
+    if (btnPressStart == 0) btnPressStart = millis();
+    unsigned long held = millis() - btnPressStart;
+    // Show countdown on OLED so false triggers are visible
+    if (held > 500) {
+      display.fillRect(0, 54, 128, 10, SH110X_BLACK);
+      display.setCursor(0, 54);
+      display.print("Sleep in: ");
+      display.print((2000 - held) / 1000 + 1);
+      display.print("s");
+      display.display();
+    }
+    if (held >= 2000) {
+      goToSleep();
+    }
+  } else {
+    btnPressStart = 0;
+  }
+
+
+  // Periodic RFID re-init (recovers clone modules that lose RF state)
+  static unsigned long lastReinit = 0;
+  if (millis() - lastReinit > 30000) {
+    mfrc522.PCD_Init();
+    mfrc522.PCD_SetAntennaGain(mfrc522.RxGain_max);
+    lastReinit = millis();
+  }
+
   // Check for card
-  if (!mfrc522.PICC_IsNewCardPresent())
+  static unsigned long lastDebug = 0;
+  bool cardPresent = mfrc522.PICC_IsNewCardPresent();
+  if (millis() - lastDebug > 1000) {
+    Serial.print("PICC_IsNewCardPresent: ");
+    Serial.println(cardPresent ? "YES" : "no");
+    lastDebug = millis();
+  }
+  if (!cardPresent)
     return;
   if (!mfrc522.PICC_ReadCardSerial())
     return;
@@ -273,6 +354,24 @@ void drawResult(const char *line1, String line2, const char *line3) {
 
 void drawResult(const char *line1, String line2, String line3) {
   drawResult(line1, line2, line3.c_str());
+}
+
+// =============================================
+//  POWER
+// =============================================
+
+void goToSleep() {
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setCursor(28, 24);
+  display.println("Sleeping...");
+  display.display();
+  beep(80);
+  delay(600);
+  display.clearDisplay();
+  display.display(); // blank screen
+  delay(100);
+  esp_deep_sleep_start();
 }
 
 // =============================================
