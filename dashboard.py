@@ -64,8 +64,9 @@ def load_data():
         reg_df.columns = reg_df.columns.str.strip()
         logs_df.columns = logs_df.columns.str.strip()
         
-        # Convert timestamps
-        logs_df["Timestamp"] = pd.to_datetime(logs_df["Timestamp"])
+        # Convert timestamps — format='mixed' handles both old GSheets locale format
+        # (M/d/YYYY H:MM:SS) and new ISO format (yyyy-MM-dd HH:mm:ss) from Code.gs
+        logs_df["Timestamp"] = pd.to_datetime(logs_df["Timestamp"], format='mixed', dayfirst=False)
         # Ensure we have Date/Time columns if missing (published CSV might differ from internal ranges)
         if "Date" not in logs_df.columns:
             logs_df["Date"] = logs_df["Timestamp"].dt.date
